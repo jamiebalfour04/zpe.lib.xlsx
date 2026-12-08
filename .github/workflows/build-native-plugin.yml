@@ -1,0 +1,88 @@
+name: Build native ZPEX XLSX plugin
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64 dylib
+            os: macos-14
+            artifact: zpe-lib-xlsx-macos-arm64
+            output: build/native/zpe.lib.xlsx.dylib
+          - name: Windows x64 DLL
+            os: windows-2022
+            artifact: zpe-lib-xlsx-windows-x64
+            output: build/native/zpe.lib.xlsx.dll
+          - name: Linux x64 shared library
+            os: ubuntu-24.04
+            artifact: zpe-lib-xlsx-linux-x64
+            output: build/native/zpe.lib.xlsx.so
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          version: "25.0"
+          distribution: graalvm
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          native-image-job-reports: "true"
+      - name: Enable MSVC x64 toolchain
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles}\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64
+          "PATH=$env:PATH" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "INCLUDE=$env:INCLUDE" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "LIB=$env:LIB" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Download Apache POI dependencies
+        shell: bash
+        run: ./download-native-dependencies.sh build/native-dependencies
+      - name: Build native XLSX plugin
+        shell: bash
+        env:
+          ZPE_DEPENDENCY_DIR: build/native-dependencies
+        run: ./build-native.sh
+      - name: Verify native plugin
+        shell: bash
+        run: test -f "${{ matrix.output }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.output }}
+          if-no-files-found: error
+          retention-days: 30
+
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: zpe-lib-xlsx-macos-arm64
+          path: release/zpe.lib.xlsx/native/macos-arm64
+      - uses: actions/download-artifact@v5
+        with:
+          name: zpe-lib-xlsx-windows-x64
+          path: release/zpe.lib.xlsx/native/windows-x64
+      - uses: actions/download-artifact@v5
+        with:
+          name: zpe-lib-xlsx-linux-x64
+          path: release/zpe.lib.xlsx/native/linux-x64
+      - name: Assemble package
+        run: |
+          cd release
+          zip -9 -r zpe.lib.xlsx.zip zpe.lib.xlsx
+          unzip -l zpe.lib.xlsx.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zpe.lib.xlsx
+          path: release/zpe.lib.xlsx.zip
+          if-no-files-found: error
+          retention-days: 30

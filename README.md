@@ -11,14 +11,14 @@
 <h2>Installation</h2>
 
 <p>
-  Place <strong>zpe.lib.xlsx.jar</strong> in your ZPE native-plugins folder and restart ZPE.
+  Place the matching native library in your ZPE native-plugins folder and restart ZPE.
 </p>
 
 <p>
   You can also download with the ZULE Package Manager by using:
 </p>
 <p>
-  <code>zpe --zule install zpe.lib.xlsx.jar</code>
+  <code>zpe --zule install zpe.lib.xlsx</code>
 </p>
 
 <h2>Documentation</h2>
@@ -66,4 +66,5 @@ wb->close()
   <li>File open and save operations require appropriate ZPE permission levels.</li>
   <li>Cross-platform (Windows, macOS, Linux).</li>
   <li>Designed for seamless integration within the ZPE runtime environment.</li>
+  <li>Native-only: ZPE no longer supports the old JAR plugin format.</li>
 </ul>
