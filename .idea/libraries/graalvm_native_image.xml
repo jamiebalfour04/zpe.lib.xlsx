@@ -1,0 +1,13 @@
+<component name="libraryTable">
+  <library name="GraalVM Native Image">
+    <CLASSES>
+      <root url="jar://$USER_HOME$/.sdkman/candidates/java/current/lib/svm/builder/svm.jar!/" />
+      <root url="jar://$USER_HOME$/.sdkman/candidates/java/current/lib/svm/builder/native-image-base.jar!/" />
+      <root url="jar://$USER_HOME$/.sdkman/candidates/java/current/lib/svm/builder/objectfile.jar!/" />
+      <root url="jar://$USER_HOME$/.sdkman/candidates/java/current/lib/svm/builder/pointsto.jar!/" />
+      <root url="jar://$USER_HOME$/.sdkman/candidates/java/current/lib/svm/builder/svm-foreign.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
