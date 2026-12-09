@@ -2,7 +2,7 @@
 set -euo pipefail
 DESTINATION="${1:-build/native-dependencies}"
 mkdir -p "$DESTINATION"
-base="https://repo1.maven.org/maven2"
+base="https://repo.maven.apache.org/maven2"
 download(){ local url="$1" file="$2"; curl -fsSL "$url" -o "$DESTINATION/$file"; }
 download "$base/org/apache/poi/poi/5.4.1/poi-5.4.1.jar" poi-5.4.1.jar
 download "$base/org/apache/poi/poi-ooxml/5.4.1/poi-ooxml-5.4.1.jar" poi-ooxml-5.4.1.jar
