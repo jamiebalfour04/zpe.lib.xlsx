@@ -3,6 +3,17 @@ name: Build native ZPEX XLSX plugin
 on:
   push:
   workflow_dispatch:
+    inputs:
+      target_os:
+        description: Build one target or all native plugin targets
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - macos
+          - windows
+          - linux
 
 jobs:
   build:
@@ -12,34 +23,44 @@ jobs:
       matrix:
         include:
           - name: macOS ARM64 dylib
-            os: macos-14
+            target: macos
+            os: macos-15
             artifact: zpe-lib-xlsx-macos-arm64
             output: build/native/zpe.lib.xlsx.dylib
+            graal_output: build/native/zpe.lib.xlsx.graal.dylib
           - name: Windows x64 DLL
+            target: windows
             os: windows-2022
             artifact: zpe-lib-xlsx-windows-x64
             output: build/native/zpe.lib.xlsx.dll
+            graal_output: build/native/zpe.lib.xlsx.graal.dll
           - name: Linux x64 shared library
+            target: linux
             os: ubuntu-24.04
             artifact: zpe-lib-xlsx-linux-x64
             output: build/native/zpe.lib.xlsx.so
+            graal_output: build/native/zpe.lib.xlsx.graal.so
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
       - uses: actions/checkout@v5
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
         with:
           repository: jamiebalfour04/ZPE-Programming-Environment
+          token: ${{ secrets.ZPE_SDK_TOKEN || github.token }}
+          ref: main
           path: zpe-runtime
+      - name: Set up Java for SDK build
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Build ZPE native plugin SDK
         shell: bash
         run: |
-          mkdir -p zpe-tool/classes
-          javac --release 11 -cp zpe-runtime/build/zpe.jar -d zpe-tool/classes \
-            zpe-runtime/src/jamiebalfour/zpe/plugin/*.java \
-            zpe-runtime/src/jamiebalfour/zpe/core/plugins/ZPEPluginBuildManifest.java \
-            zpe-runtime/src/jamiebalfour/zpe/core/plugins/ZPEPluginNativeBuilder.java
+          mkdir -p zpe-tool
           cp zpe-runtime/build/zpe.jar zpe-tool/zpe-sdk-builder.jar
-          jar uf zpe-tool/zpe-sdk-builder.jar -C zpe-tool/classes .
           mkdir -p zpe-tool/resources/jamiebalfour/zpe/core/plugins/templates
           cp zpe-runtime/src/files/native-plugin/NativePluginGraalAdapter.java.template zpe-tool/resources/jamiebalfour/zpe/core/plugins/templates/
           cp zpe-runtime/examples/native-plugins/zpnative.h zpe-runtime/examples/native-plugins/zpnative-graal-shim.c zpe-tool/resources/jamiebalfour/zpe/core/plugins/templates/
@@ -47,13 +68,14 @@ jobs:
           echo "ZPE_RUNTIME_JAR=$GITHUB_WORKSPACE/zpe-tool/zpe-sdk-builder.jar" >> "$GITHUB_ENV"
           echo "ZPE_BUILDER_CP=$GITHUB_WORKSPACE/zpe-tool/zpe-sdk-builder.jar" >> "$GITHUB_ENV"
       - uses: graalvm/setup-graalvm@v1
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
         with:
           version: "25.0"
           distribution: graalvm
           github-token: ${{ secrets.GITHUB_TOKEN }}
           native-image-job-reports: "true"
       - name: Enable MSVC x64 toolchain
-        if: runner.os == 'Windows'
+        if: ${{ (inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target) && runner.os == 'Windows' }}
         shell: pwsh
         run: |
           & "${env:ProgramFiles}\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64
@@ -61,32 +83,33 @@ jobs:
           "INCLUDE=$env:INCLUDE" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
           "LIB=$env:LIB" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Download Apache POI dependencies
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
         shell: bash
         run: ./download-native-dependencies.sh build/native-dependencies
       - name: Build native XLSX plugin
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
         shell: bash
         env:
           ZPE_DEPENDENCY_DIR: build/native-dependencies
           BUILD_DIR: build/native
         run: ./build-native-generic.sh
       - name: Verify native plugin
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
         shell: bash
         run: test -f "${{ matrix.output }}"
       - uses: actions/upload-artifact@v4
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
         with:
           name: ${{ matrix.artifact }}
           path: |
-            build/native/zpe.lib.xlsx.dylib
-            build/native/zpe.lib.xlsx.graal.dylib
-            build/native/zpe.lib.xlsx.dll
-            build/native/zpe.lib.xlsx.graal.dll
-            build/native/zpe.lib.xlsx.so
-            build/native/zpe.lib.xlsx.graal.so
+            ${{ matrix.output }}
+            ${{ matrix.graal_output }}
           if-no-files-found: error
           retention-days: 30
 
   package:
     needs: build
+    if: ${{ inputs.target_os == '' || inputs.target_os == 'all' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
